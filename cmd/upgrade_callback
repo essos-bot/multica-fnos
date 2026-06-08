@@ -1,0 +1,105 @@
+#!/bin/bash
+# 升级后回调 - 重新生成带网络别名的硬编码 docker-compose.yaml
+
+COMPOSE_FILE="${TRIM_APPDEST}/docker/docker-compose.yaml"
+
+if [ ! -f "${TRIM_PKGVAR}/.db_password" ] || [ ! -f "${TRIM_PKGVAR}/.jwt_secret" ]; then
+    exit 0
+fi
+
+DB_PASS=$(cat "${TRIM_PKGVAR}/.db_password")
+JWT_SECRET=$(cat "${TRIM_PKGVAR}/.jwt_secret")
+
+NAS_IP=$(ip route get 1 2>/dev/null | awk '{print $7; exit}')
+[ -z "$NAS_IP" ] && NAS_IP="localhost"
+
+FP=$(cat "${TRIM_PKGVAR}/.frontend_port" 2>/dev/null || echo "3000")
+BP=$(cat "${TRIM_PKGVAR}/.backend_port" 2>/dev/null || echo "8080")
+
+FRONTEND_URL="http://${NAS_IP}:${FP}"
+BACKEND_URL="http://${NAS_IP}:${BP}"
+PGDATA_DIR="${TRIM_PKGVAR}/pgdata"
+UPLOADS_DIR="${TRIM_PKGVAR}/uploads"
+
+# 读取当前 compose 中的镜像版本（升级后可能变了）
+BACKEND_IMAGE=$(grep 'multica-backend' "$COMPOSE_FILE" 2>/dev/null | grep -oP 'image: \K.*' | head -1)
+FRONTEND_IMAGE=$(grep 'multica-frontend' "$COMPOSE_FILE" 2>/dev/null | grep -oP 'image: \K.*' | head -1)
+[ -z "$BACKEND_IMAGE" ] && BACKEND_IMAGE="ghcr.io/multica-ai/multica-backend:v0.3.17"
+[ -z "$FRONTEND_IMAGE" ] && FRONTEND_IMAGE="ghcr.io/multica-ai/multica-web:v0.3.17"
+
+# 读取当前 APP_ENV 等设置
+APP_ENV=$(grep 'APP_ENV:' "$COMPOSE_FILE" 2>/dev/null | awk '{print $2}' | tr -d '"')
+ALLOW_SIGNUP=$(grep 'ALLOW_SIGNUP:' "$COMPOSE_FILE" 2>/dev/null | awk '{print $2}' | tr -d '"')
+DEV_CODE=$(grep 'MULTICA_DEV_VERIFICATION_CODE:' "$COMPOSE_FILE" 2>/dev/null | awk '{print $2}' | tr -d '"')
+[ -z "$APP_ENV" ] && APP_ENV="development"
+[ -z "$ALLOW_SIGNUP" ] && ALLOW_SIGNUP="true"
+[ -z "$DEV_CODE" ] && DEV_CODE="888888"
+
+cat > "$COMPOSE_FILE" << ENVEOF
+services:
+  multica-postgres:
+    image: pgvector/pgvector:pg17
+    container_name: multica-postgres
+    environment:
+      POSTGRES_DB: multica
+      POSTGRES_USER: multica
+      POSTGRES_PASSWORD: ${DB_PASS}
+    volumes:
+      - ${PGDATA_DIR}:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - multica-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multica -d multica"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  multica-backend:
+    image: ${BACKEND_IMAGE}
+    container_name: multica-backend
+    depends_on:
+      multica-postgres:
+        condition: service_healthy
+    ports:
+      - "${BP}:8080"
+    volumes:
+      - ${UPLOADS_DIR}:/app/data/uploads
+    environment:
+      DATABASE_URL: postgres://multica:${DB_PASS}@multica-postgres:5432/multica?sslmode=disable
+      PORT: "8080"
+      JWT_SECRET: ${JWT_SECRET}
+      FRONTEND_ORIGIN: ${FRONTEND_URL}
+      MULTICA_APP_URL: ${FRONTEND_URL}
+      MULTICA_PUBLIC_URL: ${BACKEND_URL}
+      APP_ENV: ${APP_ENV}
+      MULTICA_DEV_VERIFICATION_CODE: ${DEV_CODE}
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP}
+      TZ: Asia/Shanghai
+    restart: unless-stopped
+    networks:
+      multica-net:
+        aliases:
+          - backend
+
+  multica-frontend:
+    image: ${FRONTEND_IMAGE}
+    container_name: multica-frontend
+    depends_on:
+      - multica-backend
+    ports:
+      - "${FP}:3000"
+    environment:
+      HOSTNAME: "0.0.0.0"
+      TZ: Asia/Shanghai
+    restart: unless-stopped
+    networks:
+      - multica-net
+
+networks:
+  multica-net:
+    driver: bridge
+ENVEOF
+
+chmod 644 "$COMPOSE_FILE"
+exit 0

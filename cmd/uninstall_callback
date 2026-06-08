@@ -1,0 +1,6 @@
+#!/bin/bash
+if [ "${wizard_delete_data}" = "true" ]; then
+    rm -rf "${TRIM_PKGVAR:?}"/*
+    rm -rf "${TRIM_PKGVAR:?}"/.[!.]*
+fi
+exit 0

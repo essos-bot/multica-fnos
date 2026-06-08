@@ -1,0 +1,5 @@
+#!/bin/bash
+if [ -f "${TRIM_APPDEST}/docker/.env" ]; then
+    cp "${TRIM_APPDEST}/docker/.env" "${TRIM_PKGVAR}/.env.bak"
+fi
+exit 0

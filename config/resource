@@ -1,0 +1,20 @@
+{
+    "docker-project": {
+        "projects": [
+            {
+                "name": "multica",
+                "path": "docker"
+            }
+        ]
+    },
+    "data-share": {
+        "shares": [
+            {
+                "name": "multica",
+                "permission": {
+                    "rw": ["docker-multica"]
+                }
+            }
+        ]
+    }
+}

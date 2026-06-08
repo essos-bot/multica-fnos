@@ -1,0 +1,21 @@
+[
+    {
+        "stepTitle": "卸载 Multica",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "卸载将停止并移除所有 3 个容器（前端、后端、数据库）。<br><br>选择「清除所有数据」将永久删除 PostgreSQL 数据库、上传文件和配置密钥，此操作不可恢复。"
+            },
+            {
+                "type": "radio",
+                "field": "wizard_delete_data",
+                "label": "数据保留选项",
+                "initValue": "false",
+                "options": [
+                    { "label": "保留数据（推荐） -- 重新安装时可恢复", "value": "false" },
+                    { "label": "清除所有数据（不可恢复）", "value": "true" }
+                ]
+            }
+        ]
+    }
+]

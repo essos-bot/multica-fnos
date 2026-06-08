@@ -1,0 +1,77 @@
+[
+    {
+        "stepTitle": "安装说明",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "Multica 是 AI 驱动的多 Agent 协作平台，支持 Claude Code、Codex、OpenCode 等 AI Agent。<br><br>应用包含 3 个容器（前端、后端 API、PostgreSQL 数据库），首次启动需要拉取镜像，请耐心等待。<br><br>数据库密码和 JWT 密钥将自动随机生成，无需手动配置。"
+            }
+        ]
+    },
+    {
+        "stepTitle": "端口设置",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "设置前端和后端的访问端口。"
+            },
+            {
+                "type": "text",
+                "field": "wizard_frontend_port",
+                "label": "前端端口 (Web UI)",
+                "initValue": "3000",
+                "rules": [
+                    { "required": true, "message": "请输入端口号" },
+                    { "pattern": "^[0-9]+$", "message": "端口必须是数字" }
+                ]
+            },
+            {
+                "type": "text",
+                "field": "wizard_backend_port",
+                "label": "后端端口 (API)",
+                "initValue": "8080",
+                "rules": [
+                    { "required": true, "message": "请输入端口号" },
+                    { "pattern": "^[0-9]+$", "message": "端口必须是数字" }
+                ]
+            }
+        ]
+    },
+    {
+        "stepTitle": "运行模式",
+        "items": [
+            {
+                "type": "select",
+                "field": "wizard_app_env",
+                "label": "环境模式",
+                "initValue": "development",
+                "options": [
+                    { "label": "开发模式 -- 固定验证码登录，适合内网测试", "value": "development" },
+                    { "label": "生产模式 -- 需要 SMTP 邮件服务发送验证码", "value": "production" }
+                ],
+                "rules": [
+                    { "required": true, "message": "请选择运行模式" }
+                ]
+            },
+            {
+                "type": "text",
+                "field": "wizard_dev_code",
+                "label": "固定验证码（仅开发模式生效，6位数字）",
+                "initValue": "888888",
+                "rules": [
+                    { "pattern": "^[0-9]{6}$", "message": "验证码必须是6位数字" }
+                ]
+            },
+            {
+                "type": "radio",
+                "field": "wizard_allow_signup",
+                "label": "允许新用户注册",
+                "initValue": "true",
+                "options": [
+                    { "label": "允许注册", "value": "true" },
+                    { "label": "禁止注册", "value": "false" }
+                ]
+            }
+        ]
+    }
+]

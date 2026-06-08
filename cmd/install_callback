@@ -1,0 +1,111 @@
+#!/bin/bash
+# Multica install_callback - 生成带网络别名的硬编码 docker-compose.yaml
+
+COMPOSE_FILE="${TRIM_APPDEST}/docker/docker-compose.yaml"
+
+# --- 自动生成 PostgreSQL 密码（如已存在则复用）---
+if [ ! -f "${TRIM_PKGVAR}/.db_password" ]; then
+    head -c 32 /dev/urandom | base64 | tr -d '/+=' | head -c 24 > "${TRIM_PKGVAR}/.db_password"
+    chmod 600 "${TRIM_PKGVAR}/.db_password"
+fi
+DB_PASS=$(cat "${TRIM_PKGVAR}/.db_password")
+
+# --- 自动生成 JWT_SECRET（如已存在则复用）---
+if [ ! -f "${TRIM_PKGVAR}/.jwt_secret" ]; then
+    head -c 64 /dev/urandom | base64 | tr -d '/+=\n' | head -c 48 > "${TRIM_PKGVAR}/.jwt_secret"
+    chmod 600 "${TRIM_PKGVAR}/.jwt_secret"
+fi
+JWT_SECRET=$(cat "${TRIM_PKGVAR}/.jwt_secret")
+
+# --- 获取 NAS IP ---
+NAS_IP=$(ip route get 1 2>/dev/null | awk '{print $7; exit}')
+[ -z "$NAS_IP" ] && NAS_IP="localhost"
+
+FRONTEND_PORT="${wizard_frontend_port:-3000}"
+BACKEND_PORT="${wizard_backend_port:-8080}"
+APP_ENV="${wizard_app_env:-development}"
+ALLOW_SIGNUP="${wizard_allow_signup:-true}"
+DEV_CODE="${wizard_dev_code:-888888}"
+PGDATA_DIR="${TRIM_PKGVAR}/pgdata"
+UPLOADS_DIR="${TRIM_PKGVAR}/uploads"
+FRONTEND_URL="http://${NAS_IP}:${FRONTEND_PORT}"
+BACKEND_URL="http://${NAS_IP}:${BACKEND_PORT}"
+
+# --- 创建数据目录 ---
+mkdir -p "${PGDATA_DIR}"
+mkdir -p "${UPLOADS_DIR}"
+
+# --- 生成 docker-compose.yaml ---
+cat > "$COMPOSE_FILE" << ENVEOF
+services:
+  multica-postgres:
+    image: pgvector/pgvector:pg17
+    container_name: multica-postgres
+    environment:
+      POSTGRES_DB: multica
+      POSTGRES_USER: multica
+      POSTGRES_PASSWORD: ${DB_PASS}
+    volumes:
+      - ${PGDATA_DIR}:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - multica-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multica -d multica"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  multica-backend:
+    image: ghcr.io/multica-ai/multica-backend:v0.3.17
+    container_name: multica-backend
+    depends_on:
+      multica-postgres:
+        condition: service_healthy
+    ports:
+      - "${BACKEND_PORT}:8080"
+    volumes:
+      - ${UPLOADS_DIR}:/app/data/uploads
+    environment:
+      DATABASE_URL: postgres://multica:${DB_PASS}@multica-postgres:5432/multica?sslmode=disable
+      PORT: "8080"
+      JWT_SECRET: ${JWT_SECRET}
+      FRONTEND_ORIGIN: ${FRONTEND_URL}
+      MULTICA_APP_URL: ${FRONTEND_URL}
+      MULTICA_PUBLIC_URL: ${BACKEND_URL}
+      APP_ENV: ${APP_ENV}
+      MULTICA_DEV_VERIFICATION_CODE: ${DEV_CODE}
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP}
+      TZ: Asia/Shanghai
+    restart: unless-stopped
+    networks:
+      multica-net:
+        aliases:
+          - backend
+
+  multica-frontend:
+    image: ghcr.io/multica-ai/multica-web:v0.3.17
+    container_name: multica-frontend
+    depends_on:
+      - multica-backend
+    ports:
+      - "${FRONTEND_PORT}:3000"
+    environment:
+      HOSTNAME: "0.0.0.0"
+      TZ: Asia/Shanghai
+    restart: unless-stopped
+    networks:
+      - multica-net
+
+networks:
+  multica-net:
+    driver: bridge
+ENVEOF
+
+chmod 644 "$COMPOSE_FILE"
+
+# --- 保存端口供升级恢复 ---
+echo "${FRONTEND_PORT}" > "${TRIM_PKGVAR}/.frontend_port"
+echo "${BACKEND_PORT}" > "${TRIM_PKGVAR}/.backend_port"
+
+exit 0

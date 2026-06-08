@@ -1,0 +1,14 @@
+appname               = multica
+version               = 0.3.17
+display_name          = Multica
+desc                  = AI 驱动的多 Agent 协作平台。支持 Claude Code、Codex、OpenCode 等 AI Agent，通过 Web 界面管理任务、分配工作。自托管版本包含前端、后端 API 和 PostgreSQL 数据库。
+arch                  = x86_64
+source                = thirdparty
+maintainer            = multica-ai
+maintainer_url        = https://github.com/multica-ai/multica
+distributor           = liujun
+distributor_url       = https://github.com/multica-ai/multica
+desktop_uidir         = ui
+desktop_applaunchname = multica.Application
+service_port          = 3000
+checkport             = false
