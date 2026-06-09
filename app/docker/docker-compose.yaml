@@ -1,3 +1,4 @@
+name: multica
 services:
   multica-postgres:
     image: pgvector/pgvector:pg17

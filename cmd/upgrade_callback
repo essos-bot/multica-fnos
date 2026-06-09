@@ -1,5 +1,5 @@
 #!/bin/bash
-# 升级后回调 - 重新生成带网络别名的硬编码 docker-compose.yaml
+# 升级后回调 - 重新生成带网络别名和项目名的硬编码 docker-compose.yaml
 
 COMPOSE_FILE="${TRIM_APPDEST}/docker/docker-compose.yaml"
 
@@ -36,6 +36,7 @@ DEV_CODE=$(grep 'MULTICA_DEV_VERIFICATION_CODE:' "$COMPOSE_FILE" 2>/dev/null | a
 [ -z "$DEV_CODE" ] && DEV_CODE="888888"
 
 cat > "$COMPOSE_FILE" << ENVEOF
+name: multica
 services:
   multica-postgres:
     image: pgvector/pgvector:pg17

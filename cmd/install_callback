@@ -1,5 +1,5 @@
 #!/bin/bash
-# Multica install_callback - 生成带网络别名的硬编码 docker-compose.yaml
+# Multica install_callback - 生成带网络别名和项目名的硬编码 docker-compose.yaml
 
 COMPOSE_FILE="${TRIM_APPDEST}/docker/docker-compose.yaml"
 
@@ -37,6 +37,7 @@ mkdir -p "${UPLOADS_DIR}"
 
 # --- 生成 docker-compose.yaml ---
 cat > "$COMPOSE_FILE" << ENVEOF
+name: multica
 services:
   multica-postgres:
     image: pgvector/pgvector:pg17
